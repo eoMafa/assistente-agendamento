@@ -19,3 +19,21 @@ Route::get('/disponibilidade', function (Request $request, Agenda $agenda) {
 
     return ['disponivel' => $agenda->estaDisponivel($request->query('horario'), $ocupados)];
 });
+
+Route::post('/agendamentos', function (Request $request, Agenda $agenda) {
+    $dados = $request->validate([
+        'cliente' => ['required', 'string', 'max:255'],
+        'data' => ['required', 'date_format:Y-m-d'],
+        'horario' => ['required', 'date_format:H:i,G:i']
+    ]);
+
+    $ocupados = Agendamento::where('data', $dados['data'])->pluck('horario')->all();
+
+    if (!$agenda->estaDisponivel($dados['horario'], $ocupados)) {
+        return response()->json(['message' => 'Esse horário já está ocupado.'], 409);
+    }
+
+    $agendamento = Agendamento::create($dados);
+
+    return response()->json($agendamento, 201);
+});
