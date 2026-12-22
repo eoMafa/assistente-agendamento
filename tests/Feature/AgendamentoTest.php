@@ -23,3 +23,31 @@ test('recusa um horário já ocupado', function () {
     $resposta->assertStatus(409);
     $this->assertDatabaseCount('agendamentos', 1);
 });
+
+test('guarda o horário sempre com o zero na frente', function () {
+    $resposta = $this->postJson('/agendamentos', [
+        'cliente' => 'Maria',
+        'data' => '2026-12-28',
+        'horario' => '9:00'
+    ]);
+
+    $resposta->assertStatus(201);
+    $this->assertDatabaseHas('agendamentos', ['horario' => '09:00']);
+});
+
+test('recusa um horário já preenchido sem o zero na frente', function () {
+    $this->postJson('/agendamentos', [
+        'cliente' => 'Maria',
+        'data' => '2026-12-28',
+        'horario' => '9:00'
+    ]);
+
+    $resposta = $this->postJson('/agendamentos', [
+        'cliente' => 'Pedro',
+        'data' => '2026-12-28',
+        'horario' => '09:00'
+    ]);
+
+    $resposta->assertStatus(409);
+    $this->assertDatabaseCount('agendamentos', 1);
+});

@@ -27,6 +27,8 @@ Route::post('/agendamentos', function (Request $request, Agenda $agenda) {
         'horario' => ['required', 'date_format:H:i,G:i']
     ]);
 
+    $dados['horario'] = str_pad($dados['horario'], 5, '0', STR_PAD_LEFT);
+
     $ocupados = Agendamento::where('data', $dados['data'])->pluck('horario')->all();
 
     if (!$agenda->estaDisponivel($dados['horario'], $ocupados)) {
