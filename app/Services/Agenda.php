@@ -12,6 +12,7 @@ class Agenda
         if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $horario)){
             throw new InvalidArgumentException("Horário inválido: $horario");
         }
+        $ocupados = array_map(fn ($ocupado) => substr($ocupado, 0, 5), $ocupados);
         return !in_array($horario, $ocupados);
     }
 }
