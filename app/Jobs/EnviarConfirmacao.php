@@ -11,6 +11,9 @@ class EnviarConfirmacao implements ShouldQueue
 {
     use Queueable;
 
+    public $tries = 3;
+    public $backoff = 5;
+
     /**
      * Create a new job instance.
      */
