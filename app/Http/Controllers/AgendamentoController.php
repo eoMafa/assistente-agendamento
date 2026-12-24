@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
 use App\Services\Agenda;
 use Illuminate\Http\Request;
@@ -37,6 +38,8 @@ class AgendamentoController extends Controller
         }
 
         $agendamento = Agendamento::create($dados);
+
+        EnviarConfirmacao::dispatch($agendamento);
 
         return response()->json($agendamento, 201);
     }
