@@ -20,6 +20,16 @@ class MensagemController extends Controller
         // 2. pedir para a IA entender a frase
         $pedido = (new InterpretadorDeMensagem)->prompt($dados['mensagem']);
 
+        if (empty($pedido['horario'])) {
+            return response()->json(['message' => 'Qual horário você prefere?'], 422);
+        }
+
+        $ocupado = Agendamento::where('data', $pedido['data'])->where('horario', $pedido['horario'])->exists();
+
+        if ($ocupado) {
+            return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?'], 409);
+        }
+
         // 3. gravar o agendamento
         $agendamento = Agendamento::create([
             'cliente' => $dados['cliente'],
