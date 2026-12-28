@@ -24,6 +24,10 @@ class MensagemController extends Controller
             return response()->json(['message' => 'Qual horário você prefere?'], 422);
         }
 
+        if (empty($pedido['data'])) {
+            return response()->json(['message' => 'Qual o dia?'], 422);
+        }
+
         $ocupado = Agendamento::where('data', $pedido['data'])->where('horario', $pedido['horario'])->exists();
 
         if ($ocupado) {
