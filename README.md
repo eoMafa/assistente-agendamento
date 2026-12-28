@@ -1,58 +1,161 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Assistente de Agendamento
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API em **Laravel** que marca horários a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda.
 
-## About Laravel
+> Projeto pessoal de estudo, com foco em **testes automatizados**, **Docker**, **filas** e **integração com IA**.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Como funciona
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+mensagem do cliente
+   → IA extrai data e horário
+   → o código valida (formato, data que existe, horário que não passou)
+   → confere se está livre
+   → grava o agendamento
+   → a confirmação vai para a fila
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+**A IA só interpreta a frase; quem decide é o código.** A resposta dela é tratada como qualquer dado que vem de fora: é validada antes de ser usada.
 
-## Contributing
+| O cliente escreve | Resposta |
+|---|---|
+| Dia e horário livres | `201`, agendamento criado |
+| Só o dia, ou só o horário | `422`, pergunta o que falta |
+| Data que não existe ou horário que já passou | `422`, pede outro |
+| Horário já ocupado | `409`, pede outro |
+| Qualquer mensagem, com a IA indisponível | `503`, pede para tentar mais tarde |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Tecnologias
 
-## Code of Conduct
+| Camada | Tecnologias |
+|---|---|
+| Backend | PHP 8.4, **Laravel 13** |
+| Banco de dados | **PostgreSQL 16** |
+| IA | **Laravel AI SDK** com o Gemini (`gemini-3.1-flash-lite`) |
+| Fila | Filas do Laravel (driver `database`), com o worker em um contêiner próprio |
+| Testes | **Pest 4** |
+| Ambiente | **Docker Compose** |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Como rodar
 
-## Security Vulnerabilities
+Você precisa do **Docker** e de uma [chave da API do Gemini](https://aistudio.google.com/api-keys). A chave só é usada na rota `/api/mensagens`; os testes e as outras rotas funcionam sem ela.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+**1. Clone o projeto e crie o `.env`:**
 
-## License
+```bash
+git clone https://github.com/eoMafa/assistente-agendamento.git
+cd assistente-agendamento
+cp .env.example .env
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+**2. No `.env`, preencha:**
+
+```env
+DB_PASSWORD=escolha-uma-senha
+GEMINI_API_KEY=sua-chave
+```
+
+**3. Suba os contêineres e prepare o banco:**
+
+```bash
+docker compose up -d --build
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate
+```
+
+A API fica em `http://localhost:8000/api`.
+
+## Endpoints
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/mensagens` | Agenda a partir de uma mensagem em português |
+| POST | `/api/agendamentos` | Agenda com data e horário informados |
+| GET | `/api/disponibilidade` | Informa se um horário está livre |
+
+### Agendar por mensagem
+
+```bash
+curl -X POST http://localhost:8000/api/mensagens \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"cliente": "Ana", "mensagem": "quero marcar amanhã às 9h"}'
+```
+
+Se faltar o horário na mensagem, a resposta é `422`:
+
+```json
+{ "message": "Qual horário você prefere?" }
+```
+
+### Agendar com data e horário
+
+```bash
+curl -X POST http://localhost:8000/api/agendamentos \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"cliente": "Ana", "data": "2027-01-15", "horario": "09:00"}'
+```
+
+### Consultar um horário
+
+```bash
+curl "http://localhost:8000/api/disponibilidade?data=2027-01-15&horario=09:00"
+```
+
+```json
+{ "disponivel": false }
+```
+
+## Testes
+
+Os testes usam um banco separado, para não apagar os dados do banco principal. Crie-o uma vez:
+
+```bash
+docker compose exec db createdb -U assistente assistente_teste
+```
+
+Depois, rode:
+
+```bash
+docker compose exec app php artisan test
+```
+
+São **24 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
+
+## Decisões técnicas
+
+- **Testes no PostgreSQL, não no SQLite.** O PostgreSQL devolve o horário com segundos (`09:00:00`), e isso fazia um horário ocupado aparecer como livre. Os testes em SQLite não mostravam o problema.
+- **Duas proteções contra agendamento duplicado.** O código confere antes e responde `409`; o banco tem uma restrição `unique` em data + horário, como última barreira.
+- **Data de hoje no fuso do Brasil.** A aplicação roda em UTC, e entre 21h e meia-noite já é o dia seguinte. Sem a conversão, "amanhã" seria marcado no dia errado.
+- **Resposta da IA com formato definido.** Ela devolve só os campos `data` e `horario`, com `null` quando o cliente não informa.
+- **Falhas da IA separadas por tipo.** As temporárias (limite atingido, sem conexão) viram `503` e vão para o log. Uma chave inválida continua sendo erro interno, porque tentar de novo não resolve.
+- **Confirmação em segundo plano.** O cliente recebe a resposta sem esperar o envio. Se falhar, a tarefa é tentada até 3 vezes e depois fica guardada para reenvio.
+
+## Estrutura
+
+```
+app/
+├── Ai/Agents/InterpretadorDeMensagem.php   # instruções e formato da resposta da IA
+├── Http/Controllers/
+│   ├── MensagemController.php              # agenda a partir da mensagem
+│   └── AgendamentoController.php           # agenda e consulta a disponibilidade
+├── Jobs/EnviarConfirmacao.php              # confirmação, executada pela fila
+├── Models/Agendamento.php
+└── Services/Agenda.php                     # regra de horário livre ou ocupado
+tests/
+├── Feature/                                # testes das rotas e das instruções da IA
+└── Unit/                                   # teste da regra da agenda
+```
+
+## Próximos passos
+
+- [ ] Enviar a confirmação de verdade (hoje ela é registrada no log)
+- [ ] Recusar horários que já passaram também na rota `/api/agendamentos`
+- [ ] Definir o horário de atendimento e recusar pedidos fora dele
+- [ ] Lembrar da conversa, para o cliente completar só o que faltou
+- [ ] Rodar os testes automaticamente no GitHub Actions
+
+---
+
+Desenvolvido por **Anderson Galvão** · [LinkedIn](https://www.linkedin.com/in/aqgalvaojr/)
