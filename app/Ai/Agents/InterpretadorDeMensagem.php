@@ -8,11 +8,13 @@ use Laravel\Ai\Contracts\HasStructuredOutput;
 use Laravel\Ai\Promptable;
 use Laravel\Ai\Attributes\Model;
 use Laravel\Ai\Attributes\Provider;
+use Laravel\Ai\Attributes\Timeout;
 use Laravel\Ai\Enums\Lab;
 use Stringable;
 
 #[Provider(Lab::Gemini)]
 #[Model('gemini-3.1-flash-lite')]
+#[Timeout(15)]
 
 class InterpretadorDeMensagem implements Agent, HasStructuredOutput
 {

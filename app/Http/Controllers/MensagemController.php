@@ -8,6 +8,7 @@ use App\Models\Agendamento;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
+use Laravel\Ai\Exceptions\FailoverableException;
 
 class MensagemController extends Controller
 {
@@ -20,8 +21,14 @@ class MensagemController extends Controller
         ]);
 
         // 2. pedir para a IA entender a frase
-        $pedido = (new InterpretadorDeMensagem)->prompt($dados['mensagem']);
+        try {
+            $pedido = (new InterpretadorDeMensagem)->prompt($dados['mensagem']);
+        } catch (FailoverableException $erro) {
+            report($erro);
 
+            return response()->json(['message' => 'No momento não conseguimos marcar seu agendamento, tente novamente mais tarde'], 503);
+        }
+        
         if (empty($pedido['horario'])) {
             return response()->json(['message' => 'Qual horário você prefere?'], 422);
         }

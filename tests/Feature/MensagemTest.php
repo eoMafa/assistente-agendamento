@@ -5,6 +5,7 @@ use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Ai\Exceptions\RateLimitedException;
 
 beforeEach(function () {
     Queue::fake();
@@ -112,5 +113,20 @@ test('recusa um horário de hoje que já passou', function () {
     // 4. recusou, avisou e não gravou nada
     $resposta->assertStatus(422);
     $resposta->assertJson(['message' => 'Esse horário já passou, escolha outro!']);
+    $this->assertDatabaseCount('agendamentos', 0);
+});
+
+test('avisa o cliente quando a IA não responde', function () {
+    InterpretadorDeMensagem::fake(function () {
+        throw RateLimitedException::forProvider('gemini');
+    });
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Eduardo',
+        'mensagem' => 'quero marcar dia 31 as 14h',
+    ]);
+
+    $resposta->assertStatus(503);
+    $resposta->assertJson(['message' => 'No momento não conseguimos marcar seu agendamento, tente novamente mais tarde']);
     $this->assertDatabaseCount('agendamentos', 0);
 });
