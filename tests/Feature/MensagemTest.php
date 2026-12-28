@@ -3,10 +3,12 @@
 use App\Ai\Agents\InterpretadorDeMensagem;
 use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     Queue::fake();
+    $this->travelTo(Carbon::parse('2026-12-28 08:00:00', 'America/Sao_Paulo'));
 });
 
 test('marca o horário que o cliente pediu na mensagem', function () {
@@ -72,5 +74,43 @@ test('pergunta o dia para o cliente caso ele não informe', function () {
 
     $resposta->assertStatus(422);
     $resposta->assertJson(['message' => 'Qual o dia?']);
+    $this->assertDatabaseCount('agendamentos', 0);
+});
+
+test('recusa uma data que não dá para marcar', function (string $data) {
+    InterpretadorDeMensagem::fake([
+        ['data' => $data, 'horario' => '09:00'],
+    ]);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Maria',
+        'mensagem' => 'quero marcar às 9h',
+    ]);
+
+    $resposta->assertStatus(422);
+    $this->assertDatabaseCount('agendamentos', 0);
+})->with([
+    'dia que já passou' => '2026-12-27',
+    'dia que não existe' => '2027-02-31',
+]);
+
+test('recusa um horário de hoje que já passou', function () {
+    // 1. agora são 14:00 do dia 28 (só neste teste)
+    $this->travelTo(Carbon::parse('2026-12-28 14:00:00', 'America/Sao_Paulo'));
+
+    // 2. a IA entende: dia 28 às 09:00
+    InterpretadorDeMensagem::fake([
+        ['data' => '2026-12-28', 'horario' => '09:00'],
+    ]);
+
+    // 3. o cliente manda a mensagem
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Maria',
+        'mensagem' => 'quero marcar hoje às 9h',
+    ]);
+
+    // 4. recusou, avisou e não gravou nada
+    $resposta->assertStatus(422);
+    $resposta->assertJson(['message' => 'Esse horário já passou, escolha outro!']);
     $this->assertDatabaseCount('agendamentos', 0);
 });

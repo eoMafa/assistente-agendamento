@@ -6,6 +6,8 @@ use App\Ai\Agents\InterpretadorDeMensagem;
 use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
 
 class MensagemController extends Controller
 {
@@ -26,6 +28,21 @@ class MensagemController extends Controller
 
         if (empty($pedido['data'])) {
             return response()->json(['message' => 'Qual o dia?'], 422);
+        }
+
+        $validador = Validator::make($pedido->toArray(), [
+            'data' => ['date_format:Y-m-d'],
+            'horario' => ['date_format:H:i'],
+        ]);
+
+        if ($validador->fails()) {
+            return response()->json(['message' => 'Dia ou horário inválido, tente novamente!'], 422);
+        }
+
+        $quando = Carbon::parse("{$pedido['data']} {$pedido['horario']}", 'America/Sao_Paulo');
+
+        if ($quando->isPast()) {
+            return response()->json(['message' => 'Esse horário já passou, escolha outro!'], 422);
         }
 
         $ocupado = Agendamento::where('data', $pedido['data'])->where('horario', $pedido['horario'])->exists();
