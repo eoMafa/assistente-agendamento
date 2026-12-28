@@ -2,10 +2,12 @@
 
 use App\Models\Agendamento;
 use App\Jobs\EnviarConfirmacao;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     Queue::fake();
+    $this->travelTo(Carbon::parse('2026-12-28 07:00:00', 'America/Sao_Paulo'));
 });
 
 test('cria um agendamento', function () {
@@ -66,4 +68,18 @@ test('coloca a confirmação na fila para criar um agendamento', function () {
     ]);
 
     Queue::assertPushed(EnviarConfirmacao::class);
+});
+
+test('recusa um horário de hoje que já passou', function () {
+    $this->travelTo(Carbon::parse('2026-12-28 14:00:00', 'America/Sao_Paulo'));
+
+    $resposta = $this->postJson('/api/agendamentos', [
+        'cliente' => 'Jose',
+        'data' => '2026-12-28',
+        'horario' => '09:00'
+    ]);
+
+    $resposta->assertStatus(422);
+    $resposta->assertJson(['message' => 'Esse horário já passou, escolha outro!']);
+    $this->assertDatabaseCount('agendamentos', 0);
 });

@@ -5,14 +5,14 @@ namespace App\Http\Controllers;
 use App\Ai\Agents\InterpretadorDeMensagem;
 use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
+use App\Services\Agenda;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Ai\Exceptions\FailoverableException;
 
 class MensagemController extends Controller
 {
-    public function store(Request $request)
+    public function store(Request $request, Agenda $agenda)
     {
         // 1. validar o que chegou
         $dados = $request->validate([
@@ -28,7 +28,7 @@ class MensagemController extends Controller
 
             return response()->json(['message' => 'No momento não conseguimos marcar seu agendamento, tente novamente mais tarde'], 503);
         }
-        
+
         if (empty($pedido['horario'])) {
             return response()->json(['message' => 'Qual horário você prefere?'], 422);
         }
@@ -46,9 +46,7 @@ class MensagemController extends Controller
             return response()->json(['message' => 'Dia ou horário inválido, tente novamente!'], 422);
         }
 
-        $quando = Carbon::parse("{$pedido['data']} {$pedido['horario']}", 'America/Sao_Paulo');
-
-        if ($quando->isPast()) {
+        if ($agenda->jaPassou($pedido['data'], $pedido['horario'])) {
             return response()->json(['message' => 'Esse horário já passou, escolha outro!'], 422);
         }
 

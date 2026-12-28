@@ -31,6 +31,10 @@ class AgendamentoController extends Controller
 
         $dados['horario'] = str_pad($dados['horario'], 5, '0', STR_PAD_LEFT);
 
+        if ($agenda->jaPassou($dados['data'], $dados['horario'])) {
+            return response()->json(['message' => 'Esse horário já passou, escolha outro!'], 422);
+        }
+
         $ocupados = Agendamento::where('data', $dados['data'])->pluck('horario')->all();
 
         if (!$agenda->estaDisponivel($dados['horario'], $ocupados)) {

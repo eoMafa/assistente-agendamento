@@ -121,7 +121,7 @@ Depois, rode:
 docker compose exec app php artisan test
 ```
 
-São **24 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
+São **25 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
 
 ## Decisões técnicas
 
@@ -151,7 +151,6 @@ tests/
 ## Próximos passos
 
 - [ ] Enviar a confirmação de verdade (hoje ela é registrada no log)
-- [ ] Recusar horários que já passaram também na rota `/api/agendamentos`
 - [ ] Definir o horário de atendimento e recusar pedidos fora dele
 - [ ] Lembrar da conversa, para o cliente completar só o que faltou
 - [ ] Rodar os testes automaticamente no GitHub Actions

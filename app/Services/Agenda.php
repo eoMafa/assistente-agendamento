@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
 class Agenda
@@ -14,5 +15,10 @@ class Agenda
         }
         $ocupados = array_map(fn ($ocupado) => substr($ocupado, 0, 5), $ocupados);
         return !in_array($horario, $ocupados);
+    }
+
+    public function jaPassou(string $data, string $horario): bool
+    {
+        return Carbon::parse($data.' '.$horario, 'America/Sao_Paulo')->isPast();
     }
 }
