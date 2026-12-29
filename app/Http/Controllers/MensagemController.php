@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Ai\Agents\InterpretadorDeMensagem;
+use App\Models\Conversa;
 use App\Services\Agenda;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -27,21 +28,24 @@ class MensagemController extends Controller
             return response()->json(['message' => 'No momento não conseguimos marcar seu agendamento, tente novamente mais tarde'], 503);
         }
 
-        if (empty($pedido['horario'])) {
-            return response()->json(['message' => 'Qual horário você prefere?'], 422);
-        }
-
-        if (empty($pedido['data'])) {
-            return response()->json(['message' => 'Qual o dia?'], 422);
-        }
-
         $validador = Validator::make($pedido->toArray(), [
-            'data' => ['date_format:Y-m-d'],
-            'horario' => ['date_format:H:i'],
+            'data' => ['nullable', 'date_format:Y-m-d'],
+            'horario' => ['nullable', 'date_format:H:i'],
         ]);
 
         if ($validador->fails()) {
             return response()->json(['message' => 'Dia ou horário inválido, tente novamente!'], 422);
+        }
+
+        if (empty($pedido['horario']) || empty($pedido['data'])) {
+            $conversa = Conversa::create([
+                'data' => $pedido['data'] ?? null,
+                'horario' => $pedido['horario'] ?? null
+            ]);
+
+            $pergunta = empty($pedido['horario']) ? 'Qual horário você prefere?' : 'Qual o dia?';
+
+            return response()->json(['message' => $pergunta, 'conversa_id' => $conversa->id], 422);
         }
 
         if ($agenda->jaPassou($pedido['data'], $pedido['horario'])) {

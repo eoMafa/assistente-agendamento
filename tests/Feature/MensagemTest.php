@@ -3,6 +3,7 @@
 use App\Ai\Agents\InterpretadorDeMensagem;
 use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
+use App\Models\Conversa;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -153,4 +154,36 @@ test('avisa que está ocupado quando outra pessoa marca no mesmo instante', func
     $resposta->assertStatus(409);
     $resposta->assertJson(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?']);
     Queue::assertNothingPushed();
+});
+
+test('guarda o que entendeu quando falta o horário', function () {
+    InterpretadorDeMensagem::fake([
+        ['data' => '2026-12-30', 'horario' => null],
+    ]);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Maria',
+        'mensagem' => 'quero marcar dia 30',
+    ]);
+
+    $conversa = Conversa::sole();
+
+    $resposta->assertStatus(422);
+    $resposta->assertJson(['conversa_id' => $conversa->id]);
+    expect($conversa->data)->toBe('2026-12-30');
+});
+
+test('não guarda uma data que não existe', function () {
+    InterpretadorDeMensagem::fake([
+        ['data' => '2026-02-31', 'horario' => null],
+    ]);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Maria',
+        'mensagem' => 'quero marcar dia 31 de fevereiro',
+    ]);
+
+    $resposta->assertStatus(422);
+    $resposta->assertJson(['message' => 'Dia ou horário inválido, tente novamente!']);
+    $this->assertDatabaseCount('conversas', 0);
 });
