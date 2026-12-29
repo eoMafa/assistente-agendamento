@@ -10,14 +10,18 @@ class AgendamentoController extends Controller
 {
     public function disponibilidade(Request $request, Agenda $agenda)
     {
-        $request->validate([
+        $dados = $request->validate([
             'data' => ['required', 'date_format:Y-m-d'],
             'horario' => ['required', 'date_format:H:i,G:i']
         ]);
 
-        $ocupados = Agendamento::where('data', $request->query('data'))->pluck('horario')->all();
+        $horario = str_pad($dados['horario'], 5, '0', STR_PAD_LEFT);
 
-        return ['disponivel' => $agenda->estaDisponivel($request->query('horario'), $ocupados)];
+        $disponivel = !$agenda->jaPassou($dados['data'], $horario)
+            && $agenda->estaAberta($dados['data'], $horario)
+            && !$agenda->estaOcupado($dados['data'], $horario);
+
+        return ['disponivel' => $disponivel];
     }
 
     public function store(Request $request, Agenda $agenda)

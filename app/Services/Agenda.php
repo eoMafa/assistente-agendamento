@@ -29,15 +29,7 @@ class Agenda
 
     public function marcar(string $cliente, string $data, string $horario): ?Agendamento
     {
-        $antes = Carbon::parse($horario)->subMinutes(self::DURACAO)->format('H:i');
-        $depois = Carbon::parse($horario)->addMinutes(self::DURACAO)->format('H:i');
-
-        $ocupado = Agendamento::where('data', $data)
-            ->where('horario', '>', $antes)
-            ->where('horario', '<', $depois)
-            ->exists();
-
-        if ($ocupado) {
+        if ($this->estaOcupado($data, $horario)) {
             return null;
         }
 
@@ -68,5 +60,22 @@ class Agenda
         $tarde = $horario >= '13:30' && $horario <= '18:00';
 
         return $manha || $tarde;
+    }
+
+    public function estaOcupado(string $data, string $horario): bool
+    {
+        $antes = Carbon::parse($horario)->subMinutes(self::DURACAO)->format('H:i');
+        $depois = Carbon::parse($horario)->addMinutes(self::DURACAO)->format('H:i');
+
+        $ocupado = Agendamento::where('data', $data)
+            ->where('horario', '>', $antes)
+            ->where('horario', '<', $depois)
+            ->exists();
+
+        if ($ocupado) {
+            return true;
+        }
+
+        return false;
     }
 }
