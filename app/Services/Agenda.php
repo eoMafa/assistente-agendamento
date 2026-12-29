@@ -10,6 +10,8 @@ use InvalidArgumentException;
 
 class Agenda
 {
+    private const DURACAO = 30;
+
     public function estaDisponivel(string $horario, array $ocupados): bool
     {
         $horario = str_pad($horario, 5, '0', STR_PAD_LEFT);
@@ -27,7 +29,15 @@ class Agenda
 
     public function marcar(string $cliente, string $data, string $horario): ?Agendamento
     {
-        if (Agendamento::where('data', $data)->where('horario', $horario)->exists()) {
+        $antes = Carbon::parse($horario)->subMinutes(self::DURACAO)->format('H:i');
+        $depois = Carbon::parse($horario)->addMinutes(self::DURACAO)->format('H:i');
+
+        $ocupado = Agendamento::where('data', $data)
+            ->where('horario', '>', $antes)
+            ->where('horario', '<', $depois)
+            ->exists();
+
+        if ($ocupado) {
             return null;
         }
 
@@ -42,7 +52,7 @@ class Agenda
         }
 
         EnviarConfirmacao::dispatch($agendamento);
-        
+
         return $agendamento;
     }
 
@@ -52,7 +62,9 @@ class Agenda
             return false;
         }
 
-        $manha = $horario >= '08:00' && $horario < '12:00';
+        $fim = Carbon::parse($horario)->addMinutes(self::DURACAO)->format('H:i');
+
+        $manha = $horario >= '08:00' && $fim <= '12:00';
         $tarde = $horario >= '13:30' && $horario <= '18:00';
 
         return $manha || $tarde;

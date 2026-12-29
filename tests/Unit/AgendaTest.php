@@ -13,7 +13,8 @@ test('sabe quando a clínica está aberta', function (string $data, string $hora
 })->with([
     'antes de abrir' => ['2027-01-15', '07:59', false],
     'na hora de abrir' => ['2027-01-15', '08:00', true],
-    'antes do almoço' => ['2027-01-15', '11:59', true],
+    'última consulta antes do almoço' => ['2027-01-15', '11:30', true],
+    'invade o almoço' => ['2027-01-15', '11:31', false],
     'meio-dia' => ['2027-01-15', '12:00', false],
     'durante o almoço' => ['2027-01-15', '13:29', false],
     'volta do almoço' => ['2027-01-15', '13:30', true],

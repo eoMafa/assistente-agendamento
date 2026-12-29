@@ -116,3 +116,20 @@ test('tenta marcar em um horário que a clinica não está aberta', function () 
     $resposta->assertJson(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.']);
     Queue::assertNothingPushed();
 });
+
+test('considera os 30 minutos de cada consulta', function (string $horario, int $codigo) {
+    Agendamento::create(['cliente' => 'Maria', 'data' => '2026-12-28', 'horario' => '09:00']);
+
+    $resposta = $this->postJson('/api/agendamentos', [
+        'cliente' => 'Pedro',
+        'data' => '2026-12-28',
+        'horario' => $horario,
+    ]);
+
+    $resposta->assertStatus($codigo);
+})->with([
+    'termina quando a outra começa' => ['08:30', 201],
+    'termina no meio da outra' => ['08:45', 409],
+    'começa no meio da outra' => ['09:15', 409],
+    'começa quando a outra termina' => ['09:30', 201],
+]);
