@@ -1,4 +1,5 @@
 # Assistente de Agendamento
+
 ![Testes](https://github.com/eoMafa/assistente-agendamento/actions/workflows/testes.yml/badge.svg)
 
 API em **Laravel** que marca horários a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda.
@@ -127,7 +128,7 @@ São **27 testes**. A IA é simulada, então eles não usam a internet nem conso
 ## Decisões técnicas
 
 - **Testes no PostgreSQL, não no SQLite.** O PostgreSQL devolve o horário com segundos (`09:00:00`), e isso fazia um horário ocupado aparecer como livre. Os testes em SQLite não mostravam o problema.
-- **Duas proteções contra agendamento duplicado.** O código confere antes e responde `409`; o banco tem uma restrição `unique` em data + horário, como última barreira.
+- **Duas proteções contra agendamento duplicado.** O código confere antes e responde `409`; o banco tem uma restrição `unique` em data + horário, como última barreira. Se dois pedidos chegarem no mesmo instante, o segundo também recebe `409`.
 - **Data de hoje no fuso do Brasil.** A aplicação roda em UTC, e entre 21h e meia-noite já é o dia seguinte. Sem a conversão, "amanhã" seria marcado no dia errado.
 - **Resposta da IA com formato definido.** Ela devolve só os campos `data` e `horario`, com `null` quando o cliente não informa.
 - **Falhas da IA separadas por tipo.** As temporárias (limite atingido, sem conexão) viram `503` e vão para o log. Uma chave inválida continua sendo erro interno, porque tentar de novo não resolve.
@@ -143,7 +144,7 @@ app/
 │   └── AgendamentoController.php           # agenda e consulta a disponibilidade
 ├── Jobs/EnviarConfirmacao.php              # confirmação, executada pela fila
 ├── Models/Agendamento.php
-└── Services/Agenda.php                     # regra de horário livre ou ocupado
+└── Services/Agenda.php                     # regras da agenda e marcação de horário
 tests/
 ├── Feature/                                # testes das rotas e das instruções da IA
 └── Unit/                                   # teste da regra da agenda
@@ -154,6 +155,7 @@ tests/
 - [ ] Enviar a confirmação de verdade (hoje ela é registrada no log)
 - [ ] Definir o horário de atendimento e recusar pedidos fora dele
 - [ ] Lembrar da conversa, para o cliente completar só o que faltou
+
 ---
 
 Desenvolvido por **Anderson Galvão** · [LinkedIn](https://www.linkedin.com/in/aqgalvaojr/)
