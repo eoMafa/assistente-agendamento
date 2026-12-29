@@ -17,8 +17,10 @@ class MensagemController extends Controller
         $dados = $request->validate([
             'cliente' => ['required', 'string', 'max:255'],
             'mensagem' => ['required', 'string', 'max:500'],
+            'conversa_id' => ['nullable', 'uuid', 'exists:conversas,id'],
         ]);
 
+        $conversa = Conversa::find($dados['conversa_id'] ?? null);
         // 2. pedir para a IA entender a frase
         try {
             $pedido = (new InterpretadorDeMensagem)->prompt($dados['mensagem']);
@@ -37,22 +39,23 @@ class MensagemController extends Controller
             return response()->json(['message' => 'Dia ou horário inválido, tente novamente!'], 422);
         }
 
-        if (empty($pedido['horario']) || empty($pedido['data'])) {
-            $conversa = Conversa::create([
-                'data' => $pedido['data'] ?? null,
-                'horario' => $pedido['horario'] ?? null
-            ]);
+        $data = $pedido['data'] ?? $conversa?->data;
+        $horario = $pedido['horario'] ?? $conversa?->horario;
 
-            $pergunta = empty($pedido['horario']) ? 'Qual horário você prefere?' : 'Qual o dia?';
+        if (empty($horario) || empty($data)) {
+            $conversa ??= new Conversa;
+            $conversa->fill(['data' => $data, 'horario' => $horario])->save();
+
+            $pergunta = empty($horario) ? 'Qual horário você prefere?' : 'Qual o dia?';
 
             return response()->json(['message' => $pergunta, 'conversa_id' => $conversa->id], 422);
         }
 
-        if ($agenda->jaPassou($pedido['data'], $pedido['horario'])) {
+        if ($agenda->jaPassou($data, $horario)) {
             return response()->json(['message' => 'Esse horário já passou, escolha outro!'], 422);
         }
 
-        $agendamento = $agenda->marcar($dados['cliente'], $pedido['data'], $pedido['horario']);
+        $agendamento = $agenda->marcar($dados['cliente'], $data, $horario);
 
         if ($agendamento === null) {
             return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?'], 409);

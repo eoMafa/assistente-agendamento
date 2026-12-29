@@ -187,3 +187,24 @@ test('não guarda uma data que não existe', function () {
     $resposta->assertJson(['message' => 'Dia ou horário inválido, tente novamente!']);
     $this->assertDatabaseCount('conversas', 0);
 });
+
+test('completa o pedido com o que já estava na conversa', function () {
+    $conversa = Conversa::create(['data' => '2026-12-30', 'horario' => null]);
+
+    InterpretadorDeMensagem::fake([
+        ['data' => null, 'horario' => '09:00'],
+    ]);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Maria',
+        'mensagem' => 'às 9h',
+        'conversa_id' => $conversa->id,
+    ]);
+
+    $resposta->assertStatus(201);
+    $this->assertDatabaseHas('agendamentos', [
+        'cliente' => 'Maria',
+        'data' => '2026-12-30',
+        'horario' => '09:00',
+    ]);
+});
