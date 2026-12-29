@@ -3,6 +3,7 @@
 use App\Models\Agendamento;
 use App\Jobs\EnviarConfirmacao;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
@@ -82,4 +83,23 @@ test('recusa um horário de hoje que já passou', function () {
     $resposta->assertStatus(422);
     $resposta->assertJson(['message' => 'Esse horário já passou, escolha outro!']);
     $this->assertDatabaseCount('agendamentos', 0);
+});
+
+test('avisa que está ocupado quando outra pessoa marca no mesmo instante', function () {
+    Agendamento::creating(function () {
+        DB::table('agendamentos')->insert([
+            'cliente' => 'Maria',
+            'data' => '2026-12-28',
+            'horario' => '09:00',
+        ]);
+    });
+
+    $resposta = $this->postJson('/api/agendamentos', [
+        'cliente' => 'Pedro',
+        'data' => '2026-12-28',
+        'horario' => '09:00',
+    ]);
+
+    $resposta->assertStatus(409);
+    Queue::assertNothingPushed();
 });

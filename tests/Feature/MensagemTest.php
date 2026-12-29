@@ -4,6 +4,7 @@ use App\Ai\Agents\InterpretadorDeMensagem;
 use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Ai\Exceptions\RateLimitedException;
 
@@ -129,4 +130,27 @@ test('avisa o cliente quando a IA não responde', function () {
     $resposta->assertStatus(503);
     $resposta->assertJson(['message' => 'No momento não conseguimos marcar seu agendamento, tente novamente mais tarde']);
     $this->assertDatabaseCount('agendamentos', 0);
+});
+
+test('avisa que está ocupado quando outra pessoa marca no mesmo instante', function () {
+    Agendamento::creating(function () {
+        DB::table('agendamentos')->insert([
+            'cliente' => 'Maria',
+            'data' => '2026-12-28',
+            'horario' => '09:00',
+        ]);
+    });
+
+    InterpretadorDeMensagem::fake([
+        ['data' => '2026-12-28', 'horario' => '09:00']
+    ]);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Pedro',
+        'mensagem' => 'gostaria de marcar para dia 28 às 9 horas',
+    ]);
+
+    $resposta->assertStatus(409);
+    $resposta->assertJson(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?']);
+    Queue::assertNothingPushed();
 });

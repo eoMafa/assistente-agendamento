@@ -122,7 +122,7 @@ Depois, rode:
 docker compose exec app php artisan test
 ```
 
-São **25 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
+São **27 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
 
 ## Decisões técnicas
 
