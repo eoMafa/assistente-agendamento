@@ -2,10 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
 use App\Services\Agenda;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 
 class AgendamentoController extends Controller
@@ -36,19 +34,11 @@ class AgendamentoController extends Controller
             return response()->json(['message' => 'Esse horário já passou, escolha outro!'], 422);
         }
 
-        $ocupados = Agendamento::where('data', $dados['data'])->pluck('horario')->all();
+        $agendamento = $agenda->marcar($dados['cliente'], $dados['data'], $dados['horario']);
 
-        if (!$agenda->estaDisponivel($dados['horario'], $ocupados)) {
-            return response()->json(['message' => 'Esse horário já está ocupado.'], 409);
-        }
-
-        try {
-            $agendamento = Agendamento::create($dados);
-        } catch (UniqueConstraintViolationException) {
+        if ($agendamento === null) {
             return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?'], 409);
         }
-
-        EnviarConfirmacao::dispatch($agendamento);
 
         return response()->json($agendamento, 201);
     }

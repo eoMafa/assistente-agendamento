@@ -3,10 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Ai\Agents\InterpretadorDeMensagem;
-use App\Jobs\EnviarConfirmacao;
-use App\Models\Agendamento;
 use App\Services\Agenda;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Ai\Exceptions\FailoverableException;
@@ -51,27 +48,12 @@ class MensagemController extends Controller
             return response()->json(['message' => 'Esse horário já passou, escolha outro!'], 422);
         }
 
-        $ocupado = Agendamento::where('data', $pedido['data'])->where('horario', $pedido['horario'])->exists();
+        $agendamento = $agenda->marcar($dados['cliente'], $pedido['data'], $pedido['horario']);
 
-        if ($ocupado) {
+        if ($agendamento === null) {
             return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?'], 409);
         }
 
-        // 3. gravar o agendamento
-        try {
-            $agendamento = Agendamento::create([
-                'cliente' => $dados['cliente'],
-                'data' => $pedido['data'],
-                'horario' => $pedido['horario'],
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?'], 409);
-        }
-
-        // 4. mandar a confirmação para a fila
-        EnviarConfirmacao::dispatch($agendamento);
-
-        // 5. responder
         return response()->json($agendamento, 201);
     }
 }

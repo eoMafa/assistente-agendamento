@@ -30,6 +30,7 @@ test('recusa um horário já ocupado', function () {
     ]);
 
     $resposta->assertStatus(409);
+    $resposta->assertJson(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?']);
     $this->assertDatabaseCount('agendamentos', 1);
 });
 
