@@ -1,4 +1,5 @@
 # Assistente de Agendamento
+![Testes](https://github.com/eoMafa/assistente-agendamento/actions/workflows/testes.yml/badge.svg)
 
 API em **Laravel** que marca horários a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda.
 
@@ -153,8 +154,6 @@ tests/
 - [ ] Enviar a confirmação de verdade (hoje ela é registrada no log)
 - [ ] Definir o horário de atendimento e recusar pedidos fora dele
 - [ ] Lembrar da conversa, para o cliente completar só o que faltou
-- [ ] Rodar os testes automaticamente no GitHub Actions
-
 ---
 
 Desenvolvido por **Anderson Galvão** · [LinkedIn](https://www.linkedin.com/in/aqgalvaojr/)

@@ -14,7 +14,7 @@ jobs:
             db:
                 image: postgres:16
                 env:
-                    POSTGRES_DB: pgsql
+                    POSTGRES_DB: assistente_teste
                     POSTGRES_USER: assistente
                     POSTGRES_PASSWORD: senha_de_teste
                 ports:
