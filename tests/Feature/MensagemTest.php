@@ -226,3 +226,18 @@ test('responde o horário sem os segundos quando ele veio da conversa', function
     $resposta->assertJson(['horario' => '10:00']);
     $this->assertDatabaseCount('conversas', 0);
 });
+
+test('tenta marcar em um horário que a clinica não está aberta', function () {
+    InterpretadorDeMensagem::fake([
+        ['data' => '2026-12-30', 'horario' => '03:00'],
+    ]);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Maria',
+        'mensagem' => 'marque dia 30 às 3h',
+    ]);
+
+    $resposta->assertStatus(422);
+    $resposta->assertJson(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.']);
+    $this->assertDatabaseCount('agendamentos', 0);
+});

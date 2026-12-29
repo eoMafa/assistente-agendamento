@@ -45,4 +45,16 @@ class Agenda
         
         return $agendamento;
     }
+
+    public function estaAberta(string $data, string $horario): bool
+    {
+        if (Carbon::parse($data)->isWeekend()) {
+            return false;
+        }
+
+        $manha = $horario >= '08:00' && $horario < '12:00';
+        $tarde = $horario >= '13:30' && $horario <= '18:00';
+
+        return $manha || $tarde;
+    }
 }

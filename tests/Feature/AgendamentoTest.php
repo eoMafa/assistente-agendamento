@@ -104,3 +104,15 @@ test('avisa que está ocupado quando outra pessoa marca no mesmo instante', func
     $resposta->assertStatus(409);
     Queue::assertNothingPushed();
 });
+
+test('tenta marcar em um horário que a clinica não está aberta', function () {
+    $resposta = $this->postJson('/api/agendamentos', [
+        'cliente' => 'Pedro',
+        'data' => '2027-01-02',
+        'horario' => '09:00',
+    ]);
+
+    $resposta->assertStatus(422);
+    $resposta->assertJson(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.']);
+    Queue::assertNothingPushed();
+});

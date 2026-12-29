@@ -34,6 +34,10 @@ class AgendamentoController extends Controller
             return response()->json(['message' => 'Esse horário já passou, escolha outro!'], 422);
         }
 
+        if ($agenda->estaAberta($dados['data'], $dados['horario']) === false) {
+            return response()->json(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.'], 422);
+        }
+
         $agendamento = $agenda->marcar($dados['cliente'], $dados['data'], $dados['horario']);
 
         if ($agendamento === null) {
