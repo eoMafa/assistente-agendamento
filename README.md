@@ -2,7 +2,7 @@
 
 ![Testes](https://github.com/eoMafa/assistente-agendamento/actions/workflows/testes.yml/badge.svg)
 
-API em **Laravel** que marca horários a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda.
+API em **Laravel** que marca horários a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda. Se faltar o dia ou o horário, ele pergunta e lembra do que já foi dito.
 
 > Projeto pessoal de estudo, com foco em **testes automatizados**, **Docker**, **filas** e **integração com IA**.
 
@@ -11,7 +11,9 @@ API em **Laravel** que marca horários a partir de uma mensagem escrita em portu
 ```
 mensagem do cliente
    → IA extrai data e horário
-   → o código valida (formato, data que existe, horário que não passou)
+   → o código valida o formato e se a data existe
+   → completa com o que já estava na conversa (se ainda faltar algo, pergunta)
+   → confere se o horário já passou
    → confere se está livre
    → grava o agendamento
    → a confirmação vai para a fila
@@ -22,7 +24,7 @@ mensagem do cliente
 | O cliente escreve | Resposta |
 |---|---|
 | Dia e horário livres | `201`, agendamento criado |
-| Só o dia, ou só o horário | `422`, pergunta o que falta |
+| Só o dia, ou só o horário | `422`, pergunta o que falta e devolve um `conversa_id` |
 | Data que não existe ou horário que já passou | `422`, pede outro |
 | Horário já ocupado | `409`, pede outro |
 | Qualquer mensagem, com a IA indisponível | `503`, pede para tentar mais tarde |
@@ -87,7 +89,19 @@ curl -X POST http://localhost:8000/api/mensagens \
 Se faltar o horário na mensagem, a resposta é `422`:
 
 ```json
-{ "message": "Qual horário você prefere?" }
+{
+  "message": "Qual horário você prefere?",
+  "conversa_id": "01a2c280-28af-7d99-8e28-c3b04cd632eb"
+}
+```
+
+Para continuar, mande só o que faltou, com o `conversa_id` recebido:
+
+```bash
+curl -X POST http://localhost:8000/api/mensagens \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"cliente": "Ana", "mensagem": "às 9h", "conversa_id": "01a2c280-28af-7d99-8e28-c3b04cd632eb"}'
 ```
 
 ### Agendar com data e horário
@@ -123,7 +137,7 @@ Depois, rode:
 docker compose exec app php artisan test
 ```
 
-São **27 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
+São **31 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
 
 ## Decisões técnicas
 
@@ -131,6 +145,7 @@ São **27 testes**. A IA é simulada, então eles não usam a internet nem conso
 - **Duas proteções contra agendamento duplicado.** O código confere antes e responde `409`; o banco tem uma restrição `unique` em data + horário, como última barreira. Se dois pedidos chegarem no mesmo instante, o segundo também recebe `409`.
 - **Data de hoje no fuso do Brasil.** A aplicação roda em UTC, e entre 21h e meia-noite já é o dia seguinte. Sem a conversão, "amanhã" seria marcado no dia errado.
 - **Resposta da IA com formato definido.** Ela devolve só os campos `data` e `horario`, com `null` quando o cliente não informa.
+- **Memória de conversa no código, não na IA.** A API guarda só a data e o horário já entendidos e completa o pedido na mensagem seguinte. A IA lê uma frase por vez, sem receber o histórico. O que o cliente diz por último tem prioridade, para ele poder corrigir, e a conversa é apagada depois do agendamento.
 - **Falhas da IA separadas por tipo.** As temporárias (limite atingido, sem conexão) viram `503` e vão para o log. Uma chave inválida continua sendo erro interno, porque tentar de novo não resolve.
 - **Confirmação em segundo plano.** O cliente recebe a resposta sem esperar o envio. Se falhar, a tarefa é tentada até 3 vezes e depois fica guardada para reenvio.
 
@@ -143,7 +158,9 @@ app/
 │   ├── MensagemController.php              # agenda a partir da mensagem
 │   └── AgendamentoController.php           # agenda e consulta a disponibilidade
 ├── Jobs/EnviarConfirmacao.php              # confirmação, executada pela fila
-├── Models/Agendamento.php
+├── Models/
+│   ├── Agendamento.php
+│   └── Conversa.php                        # o que o cliente já informou
 └── Services/Agenda.php                     # regras da agenda e marcação de horário
 tests/
 ├── Feature/                                # testes das rotas e das instruções da IA
@@ -154,7 +171,7 @@ tests/
 
 - [ ] Enviar a confirmação de verdade (hoje ela é registrada no log)
 - [ ] Definir o horário de atendimento e recusar pedidos fora dele
-- [ ] Lembrar da conversa, para o cliente completar só o que faltou
+- [ ] Guardar a conversa também quando o horário pedido já está ocupado
 
 ---
 
