@@ -208,3 +208,21 @@ test('completa o pedido com o que já estava na conversa', function () {
         'horario' => '09:00',
     ]);
 });
+
+test('responde o horário sem os segundos quando ele veio da conversa', function () {
+    $conversa = Conversa::create(['data' => null, 'horario' => '10:00']);
+
+    InterpretadorDeMensagem::fake([
+        ['data' => '2026-12-30', 'horario' => null],
+    ]);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Maria',
+        'mensagem' => 'marque dia 30',
+        'conversa_id' => $conversa->id,
+    ]);
+
+    $resposta->assertStatus(201);
+    $resposta->assertJson(['horario' => '10:00']);
+    $this->assertDatabaseCount('conversas', 0);
+});

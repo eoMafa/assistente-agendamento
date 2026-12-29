@@ -61,6 +61,8 @@ class MensagemController extends Controller
             return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?'], 409);
         }
 
+        $conversa?->delete();
+
         return response()->json($agendamento, 201);
     }
 }
