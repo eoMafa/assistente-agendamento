@@ -2,7 +2,7 @@
 
 ![Testes](https://github.com/eoMafa/assistente-agendamento/actions/workflows/testes.yml/badge.svg)
 
-API em **Laravel** que marca consultas de uma clínica odontológica a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda. Se faltar o dia ou o horário, ele pergunta e lembra do que já foi dito.
+API em **Laravel** que marca consultas de uma clínica odontológica a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda. Se faltar o dia ou o horário, ou se o horário pedido não puder ser marcado, ele responde e lembra do que já foi dito.
 
 > Projeto pessoal de estudo, com foco em **testes automatizados**, **Docker**, **filas** e **integração com IA**.
 
@@ -105,7 +105,7 @@ Se faltar o horário na mensagem, a resposta é `422`:
 }
 ```
 
-Para continuar, mande só o que faltou, com o `conversa_id` recebido:
+O `conversa_id` também vem quando o horário é recusado (ocupado, fora do atendimento ou que já passou). Para continuar, mande só o que faltou ou o que mudou, com o `conversa_id` recebido:
 
 ```bash
 curl -X POST http://localhost:8000/api/mensagens \
@@ -149,7 +149,7 @@ Depois, rode:
 docker compose exec app php artisan test
 ```
 
-São **53 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
+São **55 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
 
 ## Decisões técnicas
 
@@ -157,7 +157,7 @@ São **53 testes**. A IA é simulada, então eles não usam a internet nem conso
 - **Duas proteções contra consultas que se cruzam.** O código confere antes e responde `409`. Se dois pedidos chegarem no mesmo instante, quem garante é o banco, com uma restrição de exclusão do PostgreSQL (`EXCLUDE` com `tsrange`), e o segundo também recebe `409`. Um índice `unique` não bastaria, porque 09:00 e 09:15 são horários diferentes.
 - **Data de hoje no fuso do Brasil.** A aplicação roda em UTC, e entre 21h e meia-noite já é o dia seguinte. Sem a conversão, "amanhã" seria marcado no dia errado.
 - **Resposta da IA com formato definido.** Ela devolve só os campos `data` e `horario`, com `null` quando o cliente não informa.
-- **Memória de conversa no código, não na IA.** A API guarda só a data e o horário já entendidos e completa o pedido na mensagem seguinte. A IA lê uma frase por vez, sem receber o histórico. O que o cliente diz por último tem prioridade, para ele poder corrigir, e a conversa é apagada depois do agendamento.
+- **Memória de conversa no código, não na IA.** A API guarda só a data e o horário já entendidos e completa o pedido na mensagem seguinte, inclusive depois de uma recusa: "então às 10h" mantém o dia. A IA lê uma frase por vez, sem receber o histórico. O que o cliente diz por último tem prioridade, para ele poder corrigir, e a conversa é apagada depois do agendamento.
 - **Falhas da IA separadas por tipo.** As temporárias (limite atingido, sem conexão) viram `503` e vão para o log. Uma chave inválida continua sendo erro interno, porque tentar de novo não resolve.
 - **Confirmação em segundo plano.** O cliente recebe a resposta sem esperar o envio. Se falhar, a tarefa é tentada até 3 vezes e depois fica guardada para reenvio.
 
@@ -182,7 +182,6 @@ tests/
 ## Próximos passos
 
 - [ ] Enviar a confirmação de verdade (hoje ela é registrada no log)
-- [ ] Guardar a conversa também quando o horário pedido é recusado, para o cliente informar só o novo
 
 ---
 
