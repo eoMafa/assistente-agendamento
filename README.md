@@ -2,7 +2,7 @@
 
 ![Testes](https://github.com/eoMafa/assistente-agendamento/actions/workflows/testes.yml/badge.svg)
 
-API em **Laravel** que marca consultas de uma clínica odontológica a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda. Se faltar o dia ou o horário, ou se o horário pedido não puder ser marcado, ele responde e lembra do que já foi dito.
+API em **Laravel** que marca consultas de uma clínica odontológica a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda. Se faltar o dia ou o horário, ou se o horário pedido não puder ser marcado, ele responde e lembra do que já foi dito. Depois de marcar, o cliente recebe a confirmação por e-mail.
 
 > Projeto pessoal de estudo, com foco em **testes automatizados**, **Docker**, **filas** e **integração com IA**.
 
@@ -17,7 +17,7 @@ mensagem do cliente
    → confere se a clínica está aberta
    → confere se está livre
    → grava o agendamento
-   → a confirmação vai para a fila
+   → a confirmação vai para a fila, que envia o e-mail
 ```
 
 **A IA só interpreta a frase; quem decide é o código.** A resposta dela é tratada como qualquer dado que vem de fora: é validada antes de ser usada.
@@ -47,6 +47,7 @@ As mesmas regras valem para marcar e para consultar a disponibilidade.
 | Banco de dados | **PostgreSQL 16** |
 | IA | **Laravel AI SDK** com o Gemini (`gemini-3.1-flash-lite`) |
 | Fila | Filas do Laravel (driver `database`), com o worker em um contêiner próprio |
+| E-mail | Mailables do Laravel, com o **Mailpit** no ambiente local |
 | Testes | **Pest 4** |
 | Ambiente | **Docker Compose** |
 
@@ -77,7 +78,7 @@ docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate
 ```
 
-A API fica em `http://localhost:8000/api`.
+A API fica em `http://localhost:8000/api`, e os e-mails enviados aparecem em `http://localhost:8025`. O Mailpit recebe tudo e não entrega a ninguém.
 
 ## Endpoints
 
@@ -93,8 +94,10 @@ A API fica em `http://localhost:8000/api`.
 curl -X POST http://localhost:8000/api/mensagens \
   -H "Content-Type: application/json" \
   -H "Accept: application/json" \
-  -d '{"cliente": "Ana", "mensagem": "quero marcar amanhã às 9h"}'
+  -d '{"cliente": "Ana", "email": "ana@example.com", "mensagem": "quero marcar amanhã às 9h"}'
 ```
+
+O campo `email` é opcional: sem ele, a consulta é marcada, mas a confirmação não é enviada.
 
 Se faltar o horário na mensagem, a resposta é `422`:
 
@@ -111,7 +114,7 @@ O `conversa_id` também vem quando o horário é recusado (ocupado, fora do aten
 curl -X POST http://localhost:8000/api/mensagens \
   -H "Content-Type: application/json" \
   -H "Accept: application/json" \
-  -d '{"cliente": "Ana", "mensagem": "às 9h", "conversa_id": "01a2c280-28af-7d99-8e28-c3b04cd632eb"}'
+  -d '{"cliente": "Ana", "email": "ana@example.com", "mensagem": "às 9h", "conversa_id": "01a2c280-28af-7d99-8e28-c3b04cd632eb"}'
 ```
 
 Se "amanhã" cair em um fim de semana, a resposta é `422` com os horários de atendimento.
@@ -122,7 +125,7 @@ Se "amanhã" cair em um fim de semana, a resposta é `422` com os horários de a
 curl -X POST http://localhost:8000/api/agendamentos \
   -H "Content-Type: application/json" \
   -H "Accept: application/json" \
-  -d '{"cliente": "Ana", "data": "2027-01-15", "horario": "09:00"}'
+  -d '{"cliente": "Ana", "email": "ana@example.com", "data": "2027-01-15", "horario": "09:00"}'
 ```
 
 ### Consultar um horário
@@ -149,7 +152,7 @@ Depois, rode:
 docker compose exec app php artisan test
 ```
 
-São **55 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
+São **61 testes**. A IA e o envio de e-mails são simulados, então eles não usam a internet nem consomem o limite da API.
 
 ## Decisões técnicas
 
@@ -159,7 +162,7 @@ São **55 testes**. A IA é simulada, então eles não usam a internet nem conso
 - **Resposta da IA com formato definido.** Ela devolve só os campos `data` e `horario`, com `null` quando o cliente não informa.
 - **Memória de conversa no código, não na IA.** A API guarda só a data e o horário já entendidos e completa o pedido na mensagem seguinte, inclusive depois de uma recusa: "então às 10h" mantém o dia. A IA lê uma frase por vez, sem receber o histórico. O que o cliente diz por último tem prioridade, para ele poder corrigir, e a conversa é apagada depois do agendamento.
 - **Falhas da IA separadas por tipo.** As temporárias (limite atingido, sem conexão) viram `503` e vão para o log. Uma chave inválida continua sendo erro interno, porque tentar de novo não resolve.
-- **Confirmação em segundo plano.** O cliente recebe a resposta sem esperar o envio. Se falhar, a tarefa é tentada até 3 vezes e depois fica guardada para reenvio.
+- **Confirmação em segundo plano.** O cliente recebe a resposta sem esperar o envio do e-mail, e um servidor de e-mail fora do ar não impede ninguém de marcar. Se falhar, a tarefa é tentada até 3 vezes e depois fica guardada para reenvio.
 
 ## Estrutura
 
@@ -169,7 +172,8 @@ app/
 ├── Http/Controllers/
 │   ├── MensagemController.php              # agenda a partir da mensagem
 │   └── AgendamentoController.php           # agenda e consulta a disponibilidade
-├── Jobs/EnviarConfirmacao.php              # confirmação, executada pela fila
+├── Jobs/EnviarConfirmacao.php              # envia a confirmação, executado pela fila
+├── Mail/ConfirmacaoDeAgendamento.php       # e-mail de confirmação
 ├── Models/
 │   ├── Agendamento.php
 │   └── Conversa.php                        # o que o cliente já informou
@@ -181,7 +185,8 @@ tests/
 
 ## Próximos passos
 
-- [ ] Enviar a confirmação de verdade (hoje ela é registrada no log)
+- [ ] Confirmar também pelo WhatsApp
+- [ ] Aumentar o intervalo entre as tentativas de envio do e-mail
 
 ---
 
