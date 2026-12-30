@@ -28,7 +28,8 @@ class AgendamentoController extends Controller
         $dados = $request->validate([
             'cliente' => ['required', 'string', 'max:255'],
             'data' => ['required', 'date_format:Y-m-d'],
-            'horario' => ['required', 'date_format:H:i,G:i']
+            'horario' => ['required', 'date_format:H:i,G:i'],
+            'email' => ['nullable', 'email', 'max:255']
         ]);
 
         $dados['horario'] = str_pad($dados['horario'], 5, '0', STR_PAD_LEFT);
@@ -41,7 +42,7 @@ class AgendamentoController extends Controller
             return response()->json(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.'], 422);
         }
 
-        $agendamento = $agenda->marcar($dados['cliente'], $dados['data'], $dados['horario']);
+        $agendamento = $agenda->marcar($dados['cliente'], $dados['data'], $dados['horario'], $dados['email'] ?? null);
 
         if ($agendamento === null) {
             return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?'], 409);

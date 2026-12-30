@@ -6,5 +6,5 @@ use Illuminate\Database\Eloquent\Model;
 
 class Agendamento extends Model
 {
-    protected $fillable = ['cliente', 'data', 'horario'];
+    protected $fillable = ['cliente', 'data', 'horario', 'email'];
 }

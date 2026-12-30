@@ -18,6 +18,7 @@ class MensagemController extends Controller
             'cliente' => ['required', 'string', 'max:255'],
             'mensagem' => ['required', 'string', 'max:500'],
             'conversa_id' => ['nullable', 'uuid', 'exists:conversas,id'],
+            'email' => ['nullable', 'email', 'max:255'],
         ]);
 
         $conversa = Conversa::find($dados['conversa_id'] ?? null);
@@ -59,7 +60,7 @@ class MensagemController extends Controller
             return response()->json(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.', 'conversa_id' => $conversa->id], 422);
         }
 
-        $agendamento = $agenda->marcar($dados['cliente'], $data, $horario);
+        $agendamento = $agenda->marcar($dados['cliente'], $data, $horario, $dados['email'] ?? null);
 
         if ($agendamento === null) {
             return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?', 'conversa_id' => $conversa->id], 409);

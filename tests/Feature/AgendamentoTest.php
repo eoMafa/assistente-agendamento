@@ -152,3 +152,30 @@ test('recusa a consulta que se atropela com outra marcada no mesmo instante', fu
     $resposta->assertStatus(409);
     Queue::assertNothingPushed();
 });
+
+test('guarda o e-mail do cliente', function () {
+    $resposta = $this->postJson('/api/agendamentos', [
+        'cliente' => 'Ana',
+        'email' => 'ana@example.com',
+        'data' => '2026-12-28',
+        'horario' => '09:00',
+    ]);
+
+    $resposta->assertStatus(201);
+    $this->assertDatabaseHas('agendamentos', [
+        'cliente' => 'Ana',
+        'email' => 'ana@example.com',
+    ]);
+});
+
+test('recusa um email inválido para confirmação', function () {
+    $resposta = $this->postJson('/api/agendamentos', [
+        'cliente' => 'Ana',
+        'email' => 'ana.example.com',
+        'data' => '2026-12-28',
+        'horario' => '09:00',
+    ]);
+
+    $resposta->assertStatus(422);
+    $this->assertDatabaseCount('agendamentos', 0);
+});

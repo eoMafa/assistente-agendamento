@@ -17,7 +17,7 @@ class Agenda
         return Carbon::parse($data . ' ' . $horario, 'America/Sao_Paulo')->isPast();
     }
 
-    public function marcar(string $cliente, string $data, string $horario): ?Agendamento
+    public function marcar(string $cliente, string $data, string $horario, ?string $email = null): ?Agendamento
     {
         if ($this->estaOcupado($data, $horario)) {
             return null;
@@ -27,7 +27,8 @@ class Agenda
             $agendamento = Agendamento::create([
                 'cliente'   => $cliente,
                 'data'      => $data,
-                'horario'   => $horario
+                'horario'   => $horario,
+                'email'     => $email,
             ]);
         } catch (UniqueConstraintViolationException) {
             return null;

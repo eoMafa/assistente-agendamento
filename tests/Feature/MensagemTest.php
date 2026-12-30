@@ -270,3 +270,23 @@ test('lembra da conversa quando o horário pedido é recusado', function (string
     'ocupado' => ['09:00', 409],
     'na hora do almoço' => ['12:30', 422],
 ]);
+
+test('guarda o email do cliente', function () {
+    InterpretadorDeMensagem::fake([
+        ['data' => '2026-12-30', 'horario' => '09:00'],
+    ]);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Ana',
+        'email' => 'ana@example.com',
+        'mensagem' => 'marque dia 30 as 9h',
+    ]);
+
+    $resposta->assertStatus(201);
+    $this->assertDatabaseHas('agendamentos', [
+        'cliente' => 'Ana',
+        'data' => '2026-12-30',
+        'horario' => '09:00',
+        'email' => 'ana@example.com',
+    ]);
+});
