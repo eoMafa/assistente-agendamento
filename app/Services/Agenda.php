@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 
@@ -30,6 +31,11 @@ class Agenda
             ]);
         } catch (UniqueConstraintViolationException) {
             return null;
+        } catch (QueryException $erro) {
+            if ($erro->getCode() === '23P01') {
+                return null;
+            }
+            throw $erro;
         }
 
         EnviarConfirmacao::dispatch($agendamento);

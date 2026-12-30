@@ -133,3 +133,22 @@ test('considera os 30 minutos de cada consulta', function (string $horario, int 
     'começa no meio da outra' => ['09:15', 409],
     'começa quando a outra termina' => ['09:30', 201],
 ]);
+
+test('recusa a consulta que se atropela com outra marcada no mesmo instante', function () {
+    Agendamento::creating(function () {
+        DB::table('agendamentos')->insert([
+            'cliente' => 'Maria',
+            'data' => '2026-12-28',
+            'horario' => '09:00',
+        ]);
+    });
+
+    $resposta = $this->postJson('/api/agendamentos', [
+        'cliente' => 'Pedro',
+        'data' => '2026-12-28',
+        'horario' => '09:15',
+    ]);
+
+    $resposta->assertStatus(409);
+    Queue::assertNothingPushed();
+});
