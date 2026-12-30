@@ -35,5 +35,9 @@ services:
             interval: 3s
             retries: 10
 
+    mailpit:
+        image: axllent/mailpit
+        ports:
+            - "8025:8025"
 volumes:
     dados:
