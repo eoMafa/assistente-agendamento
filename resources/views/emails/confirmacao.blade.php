@@ -1,0 +1,2 @@
+<p>Olá, {{ $agendamento->cliente }}!</p>
+<p>Sua consulta está marcada para {{ \Illuminate\Support\Carbon::parse($agendamento->data)->format('d/m/Y') }}, às {{ substr($agendamento->horario, 0, 5) }}.</p>

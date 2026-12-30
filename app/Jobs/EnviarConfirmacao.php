@@ -2,10 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Mail\ConfirmacaoDeAgendamento;
 use App\Models\Agendamento;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class EnviarConfirmacao implements ShouldQueue
 {
@@ -27,8 +28,10 @@ class EnviarConfirmacao implements ShouldQueue
      */
     public function handle(): void
     {
-        sleep(5);
+        if ($this->agendamento->email === null) {
+            return;
+        }
 
-        Log::info("Confirmação enviada para {$this->agendamento->cliente}");
+        Mail::to($this->agendamento->email)->send(new ConfirmacaoDeAgendamento($this->agendamento));
     }
 }
