@@ -241,3 +241,32 @@ test('tenta marcar em um horário que a clinica não está aberta', function () 
     $resposta->assertJson(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.']);
     $this->assertDatabaseCount('agendamentos', 0);
 });
+
+test('lembra da conversa quando o horário pedido é recusado', function (string $horario, int $codigo) {
+    Agendamento::create(['cliente' => 'Pedro', 'data' => '2026-12-30', 'horario' => '09:00']);
+
+    InterpretadorDeMensagem::fake([
+        ['data' => '2026-12-30', 'horario' => $horario],
+        ['data' => null, 'horario' => '10:00'],
+    ]);
+
+    $recusa = $this->postJson('/api/mensagens', [
+        'cliente' => 'Ana',
+        'mensagem' => 'quero marcar dia 30',
+    ]);
+
+    $recusa->assertStatus($codigo);
+
+    $resposta = $this->postJson('/api/mensagens', [
+        'cliente' => 'Ana',
+        'mensagem' => 'então às 10h',
+        'conversa_id' => $recusa->json('conversa_id'),
+    ]);
+
+    $resposta->assertStatus(201);
+    $resposta->assertJson(['data' => '2026-12-30', 'horario' => '10:00']);
+    $this->assertDatabaseCount('conversas', 0);
+})->with([
+    'ocupado' => ['09:00', 409],
+    'na hora do almoço' => ['12:30', 422],
+]);

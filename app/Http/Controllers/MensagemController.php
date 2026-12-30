@@ -42,30 +42,30 @@ class MensagemController extends Controller
         $data = $pedido['data'] ?? $conversa?->data;
         $horario = $pedido['horario'] ?? $conversa?->horario;
 
-        if (empty($horario) || empty($data)) {
-            $conversa ??= new Conversa;
-            $conversa->fill(['data' => $data, 'horario' => $horario])->save();
+        $conversa ??= new Conversa;
+        $conversa->fill(['data' => $data, 'horario' => $horario])->save();
 
+        if (empty($horario) || empty($data)) {
             $pergunta = empty($horario) ? 'Qual horário você prefere?' : 'Qual o dia?';
 
             return response()->json(['message' => $pergunta, 'conversa_id' => $conversa->id], 422);
         }
 
         if ($agenda->jaPassou($data, $horario)) {
-            return response()->json(['message' => 'Esse horário já passou, escolha outro!'], 422);
+            return response()->json(['message' => 'Esse horário já passou, escolha outro!', 'conversa_id' => $conversa->id], 422);
         }
 
         if ($agenda->estaAberta($data, $horario) === false) {
-            return response()->json(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.'], 422);
+            return response()->json(['message' => 'Desculpe, atendemos de segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00.', 'conversa_id' => $conversa->id], 422);
         }
 
         $agendamento = $agenda->marcar($dados['cliente'], $data, $horario);
 
         if ($agendamento === null) {
-            return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?'], 409);
+            return response()->json(['message' => 'Esse horário já está ocupado, poderia escolher outro por favor?', 'conversa_id' => $conversa->id], 409);
         }
 
-        $conversa?->delete();
+        $conversa->delete();
 
         return response()->json($agendamento, 201);
     }
