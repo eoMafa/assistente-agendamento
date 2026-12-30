@@ -2,7 +2,7 @@
 
 ![Testes](https://github.com/eoMafa/assistente-agendamento/actions/workflows/testes.yml/badge.svg)
 
-API em **Laravel** que marca horários a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda. Se faltar o dia ou o horário, ele pergunta e lembra do que já foi dito.
+API em **Laravel** que marca consultas de uma clínica odontológica a partir de uma mensagem escrita em português. O cliente manda "quero marcar amanhã às 9h", uma IA extrai a data e o horário, e o sistema valida, confere se está livre e agenda. Se faltar o dia ou o horário, ele pergunta e lembra do que já foi dito.
 
 > Projeto pessoal de estudo, com foco em **testes automatizados**, **Docker**, **filas** e **integração com IA**.
 
@@ -14,6 +14,7 @@ mensagem do cliente
    → o código valida o formato e se a data existe
    → completa com o que já estava na conversa (se ainda faltar algo, pergunta)
    → confere se o horário já passou
+   → confere se a clínica está aberta
    → confere se está livre
    → grava o agendamento
    → a confirmação vai para a fila
@@ -26,8 +27,17 @@ mensagem do cliente
 | Dia e horário livres | `201`, agendamento criado |
 | Só o dia, ou só o horário | `422`, pergunta o que falta e devolve um `conversa_id` |
 | Data que não existe ou horário que já passou | `422`, pede outro |
-| Horário já ocupado | `409`, pede outro |
+| Fim de semana, almoço ou fora do expediente | `422`, informa os horários de atendimento |
+| Horário que se cruza com outra consulta | `409`, pede outro |
 | Qualquer mensagem, com a IA indisponível | `503`, pede para tentar mais tarde |
+
+## Regras da agenda
+
+- Atendimento de **segunda a sexta**, das **08:00 às 12:00** e das **13:30 às 18:00**.
+- Cada consulta dura **30 minutos**. A última da manhã começa às 11:30, para não invadir o almoço, e a última do dia começa às 18:00.
+- Duas consultas não podem se cruzar, mas podem encostar: com uma às 09:00, 09:15 é recusado e 09:30 é aceito.
+
+As mesmas regras valem para marcar e para consultar a disponibilidade.
 
 ## Tecnologias
 
@@ -75,7 +85,7 @@ A API fica em `http://localhost:8000/api`.
 |---|---|---|
 | POST | `/api/mensagens` | Agenda a partir de uma mensagem em português |
 | POST | `/api/agendamentos` | Agenda com data e horário informados |
-| GET | `/api/disponibilidade` | Informa se um horário está livre |
+| GET | `/api/disponibilidade` | Informa se um horário pode ser marcado |
 
 ### Agendar por mensagem
 
@@ -103,6 +113,8 @@ curl -X POST http://localhost:8000/api/mensagens \
   -H "Accept: application/json" \
   -d '{"cliente": "Ana", "mensagem": "às 9h", "conversa_id": "01a2c280-28af-7d99-8e28-c3b04cd632eb"}'
 ```
+
+Se "amanhã" cair em um fim de semana, a resposta é `422` com os horários de atendimento.
 
 ### Agendar com data e horário
 
@@ -137,12 +149,12 @@ Depois, rode:
 docker compose exec app php artisan test
 ```
 
-São **31 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
+São **53 testes**. A IA é simulada, então eles não usam a internet nem consomem o limite da API.
 
 ## Decisões técnicas
 
 - **Testes no PostgreSQL, não no SQLite.** O PostgreSQL devolve o horário com segundos (`09:00:00`), e isso fazia um horário ocupado aparecer como livre. Os testes em SQLite não mostravam o problema.
-- **Duas proteções contra agendamento duplicado.** O código confere antes e responde `409`; o banco tem uma restrição `unique` em data + horário, como última barreira. Se dois pedidos chegarem no mesmo instante, o segundo também recebe `409`.
+- **Duas proteções contra consultas que se cruzam.** O código confere antes e responde `409`. Se dois pedidos chegarem no mesmo instante, quem garante é o banco, com uma restrição de exclusão do PostgreSQL (`EXCLUDE` com `tsrange`), e o segundo também recebe `409`. Um índice `unique` não bastaria, porque 09:00 e 09:15 são horários diferentes.
 - **Data de hoje no fuso do Brasil.** A aplicação roda em UTC, e entre 21h e meia-noite já é o dia seguinte. Sem a conversão, "amanhã" seria marcado no dia errado.
 - **Resposta da IA com formato definido.** Ela devolve só os campos `data` e `horario`, com `null` quando o cliente não informa.
 - **Memória de conversa no código, não na IA.** A API guarda só a data e o horário já entendidos e completa o pedido na mensagem seguinte. A IA lê uma frase por vez, sem receber o histórico. O que o cliente diz por último tem prioridade, para ele poder corrigir, e a conversa é apagada depois do agendamento.
@@ -164,14 +176,13 @@ app/
 └── Services/Agenda.php                     # regras da agenda e marcação de horário
 tests/
 ├── Feature/                                # testes das rotas e das instruções da IA
-└── Unit/                                   # teste da regra da agenda
+└── Unit/                                   # testes do horário de atendimento
 ```
 
 ## Próximos passos
 
 - [ ] Enviar a confirmação de verdade (hoje ela é registrada no log)
-- [ ] Definir o horário de atendimento e recusar pedidos fora dele
-- [ ] Guardar a conversa também quando o horário pedido já está ocupado
+- [ ] Guardar a conversa também quando o horário pedido é recusado, para o cliente informar só o novo
 
 ---
 
