@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Agendamento;
 use App\Services\Agenda;
 use Illuminate\Http\Request;
 

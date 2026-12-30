@@ -6,21 +6,10 @@ use App\Jobs\EnviarConfirmacao;
 use App\Models\Agendamento;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
-use InvalidArgumentException;
 
 class Agenda
 {
     private const DURACAO = 30;
-
-    public function estaDisponivel(string $horario, array $ocupados): bool
-    {
-        $horario = str_pad($horario, 5, '0', STR_PAD_LEFT);
-        if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $horario)) {
-            throw new InvalidArgumentException("Horário inválido: $horario");
-        }
-        $ocupados = array_map(fn($ocupado) => substr($ocupado, 0, 5), $ocupados);
-        return !in_array($horario, $ocupados);
-    }
 
     public function jaPassou(string $data, string $horario): bool
     {
@@ -67,15 +56,9 @@ class Agenda
         $antes = Carbon::parse($horario)->subMinutes(self::DURACAO)->format('H:i');
         $depois = Carbon::parse($horario)->addMinutes(self::DURACAO)->format('H:i');
 
-        $ocupado = Agendamento::where('data', $data)
+        return Agendamento::where('data', $data)
             ->where('horario', '>', $antes)
             ->where('horario', '<', $depois)
             ->exists();
-
-        if ($ocupado) {
-            return true;
-        }
-
-        return false;
     }
 }

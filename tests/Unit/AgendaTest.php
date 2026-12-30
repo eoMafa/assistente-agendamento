@@ -2,12 +2,6 @@
 
 use App\Services\Agenda;
 
-test('reconhece o horário ocupado mesmo quando o banco devolve os segundos', function () {
-    $agenda = new Agenda();
-
-    expect($agenda->estaDisponivel('09:00', ['09:00:00']))->toBeFalse();
-});
-
 test('sabe quando a clínica está aberta', function (string $data, string $horario, bool $esperado) {
     expect((new Agenda)->estaAberta($data, $horario))->toBe($esperado);
 })->with([
